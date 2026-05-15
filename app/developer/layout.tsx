@@ -27,7 +27,8 @@ import { useAuthStore } from '@/lib/store';
 
 const sidebarItems = [
   { icon: LayoutDashboard, label: 'Overview', href: '/developer' },
-  { icon: DollarSign, label: 'Revenue', href: '/developer/revenue' },
+  { icon: DollarSign, label: 'Monetization', href: '/developer/monetization' },
+  { icon: TrendingUp, label: 'Revenue', href: '/developer/revenue' },
   { icon: Users, label: 'Users', href: '/developer/users' },
   { icon: Package, label: 'Products', href: '/developer/products' },
   { icon: CreditCard, label: 'Subscriptions', href: '/developer/subscriptions' },
