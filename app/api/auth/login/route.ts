@@ -1,37 +1,11 @@
+// Authentication API - Login Route
 import { NextRequest, NextResponse } from 'next/server';
+import { UserRepository } from '@/lib/repositories';
+import jwt from 'jsonwebtoken';
+import { cookies } from 'next/headers';
 
-// Demo users database (in production, use a real database)
-const users = new Map([
-  ['buyer@demo.com', {
-    id: 'demo-buyer',
-    email: 'buyer@demo.com',
-    name: 'John Buyer',
-    password: 'demo123',
-    role: 'buyer',
-    verified: true,
-    createdAt: new Date().toISOString(),
-  }],
-  ['seller@demo.com', {
-    id: 'demo-seller',
-    email: 'seller@demo.com',
-    name: 'Mary Seller',
-    password: 'demo123',
-    role: 'seller',
-    verified: true,
-    location: 'Dar es Salaam',
-    phone: '+255 123 456 789',
-    createdAt: new Date().toISOString(),
-  }],
-  ['dev@demo.com', {
-    id: 'demo-dev',
-    email: 'dev@demo.com',
-    name: 'Admin User',
-    password: 'demo123',
-    role: 'developer',
-    verified: true,
-    createdAt: new Date().toISOString(),
-  }],
-]);
+const JWT_SECRET = process.env.JWT_SECRET || 'soko-tanzania-secret-key-change-in-production';
+const JWT_EXPIRES_IN = '7d';
 
 export async function POST(request: NextRequest) {
   try {
@@ -45,20 +19,49 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const user = users.get(email.toLowerCase());
-
-    if (!user || user.password !== password) {
+    // Verify credentials against database
+    const user = await UserRepository.verifyPassword(email, password);
+    
+    if (!user) {
       return NextResponse.json(
         { error: 'Invalid email or password' },
         { status: 401 }
       );
     }
 
-    // Remove password from response
-    const { password: _, ...userWithoutPassword } = user;
+    // Check if user is banned
+    if (user.is_banned) {
+      return NextResponse.json(
+        { error: 'Your account has been suspended', reason: user.ban_reason },
+        { status: 403 }
+      );
+    }
+
+    // Generate JWT token
+    const token = jwt.sign(
+      { 
+        userId: user.id, 
+        email: user.email, 
+        role: user.role,
+        name: user.name
+      },
+      JWT_SECRET,
+      { expiresIn: JWT_EXPIRES_IN }
+    );
+
+    // Set HTTP-only cookie
+    const cookieStore = await cookies();
+    cookieStore.set('auth-token', token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      maxAge: 60 * 60 * 24 * 7, // 7 days
+      path: '/',
+    });
 
     return NextResponse.json({
-      user: userWithoutPassword,
+      user,
+      token, // Also return token for client-side storage if needed
       message: 'Login successful',
     });
   } catch (error) {
